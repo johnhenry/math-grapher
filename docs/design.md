@@ -48,7 +48,7 @@ scope (it would require making notify/recompute re-entrant).
 No per-tool env gates. A running math-grapher server IS the opt-in —
 it only exists when explicitly launched (stdio: the host spawned it;
 HTTP: the operator started it). This differs deliberately from
-graphculator's `gallery_save` precedent (`MALLORY_GRAPH_ENABLE_MCP_WRITE`),
+graphculator's `gallery_save` precedent (`GRAPHCULATOR_ENABLE_MCP_WRITE`),
 which gates one write tool inside an otherwise-read-only server that's
 always mounted; here the whole server is write-capable by nature, so the
 gate at tool granularity would be theater. **If** graphculator later

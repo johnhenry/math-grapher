@@ -119,6 +119,6 @@ It deliberately does NOT own:
   other than a browser's URL bar (an MCP tool argument, presumably).
 - Write-path auth precedent: graphculator's `gallery_save` tool
   (#163 item 1, shipped) is gated OFF by default behind an explicit
-  env var (`MALLORY_GRAPH_ENABLE_MCP_WRITE=1`), mirroring `llmtm`'s
+  env var (`GRAPHCULATOR_ENABLE_MCP_WRITE=1`), mirroring `llmtm`'s
   `LLMTM_HUB_ENABLE_*` convention. A session-runtime write surface should
   follow the same default-off, explicit-opt-in posture.
