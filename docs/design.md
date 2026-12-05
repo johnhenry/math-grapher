@@ -30,7 +30,7 @@ accepts a `kind`:
 - `"generic"` — an empty graph; the agent builds everything with
   `session_set_cell` and `session_define`.
 - `"graph-theory"` — pre-wires the parse → analyze → BFS chain the
-  feasibility spike (mallory's `cell-graph-headless-spike.test.ts`)
+  feasibility spike (graphculator's `cell-graph-headless-spike.test.ts`)
   already proved headless-viable, expressed as canned §5 define-specs
   over the same op catalog agents use directly. A preset is *data*, not
   privileged code — it shows the pattern without a second code path.
@@ -48,10 +48,10 @@ scope (it would require making notify/recompute re-entrant).
 No per-tool env gates. A running math-grapher server IS the opt-in —
 it only exists when explicitly launched (stdio: the host spawned it;
 HTTP: the operator started it). This differs deliberately from
-mallory's `gallery_save` precedent (`MALLORY_GRAPH_ENABLE_MCP_WRITE`),
+graphculator's `gallery_save` precedent (`MALLORY_GRAPH_ENABLE_MCP_WRITE`),
 which gates one write tool inside an otherwise-read-only server that's
 always mounted; here the whole server is write-capable by nature, so the
-gate at tool granularity would be theater. **If** mallory later
+gate at tool granularity would be theater. **If** graphculator later
 mounts grapher inside its own always-on `/api/mcp`
 ([#4](https://github.com/johnhenry/math-grapher/issues/4)), THAT
 integration must add an env gate at the mount point — recorded there,
@@ -108,17 +108,17 @@ that, as one catalog op instead of a special case).
 
 ## 6. CellGraph source: promoted to @johnhenry/math
 
-- **v1**: vendored mallory's `cell-graph.ts` (+ its test) into this repo.
+- **v1**: vendored graphculator's `cell-graph.ts` (+ its test) into this repo.
   The file had zero imports — a clean lift. The vendored copy was frozen
-  except for grapher's own needs; drift from mallory's copy was accepted
+  except for grapher's own needs; drift from graphculator's copy was accepted
   during the interim.
 - **Done**: `CellGraph` has moved to **@johnhenry/math** (tracked as
-  johnhenry/math#56), and BOTH mallory and math-grapher import it from
+  johnhenry/math#56), and BOTH graphculator and math-grapher import it from
   there. This repo's local vendored copy (`src/cell-graph.ts` and its
   test) has been deleted; the swap was mechanical.
 
 Rejected (at the time): blocking v1 on the @johnhenry/math release
-(slowest path); importing from mallory (an app, not a library — exactly
+(slowest path); importing from graphculator (an app, not a library — exactly
 the coupling this repo exists to avoid).
 
 ## 7. Transport: both from day one
@@ -133,7 +133,7 @@ entries ship in v1:
   `sessionId`s ride inside tool args (§8), so no extra session-affinity
   plumbing is needed. This is also the path
   [#4](https://github.com/johnhenry/math-grapher/issues/4)'s optional
-  mallory mount would reuse.
+  graphculator mount would reuse.
 
 ## 8. Tool surface
 
@@ -170,7 +170,7 @@ The `graph-theory` preset's ops wire directly to **@johnhenry/math's
 published `Graph` class** (`hasCycle`, `connectedComponents`,
 `stronglyConnectedComponents`, `topologicalSort`, BFS/DFS/Dijkstra,
 `toAdjacencyMatrix`) with grapher's own small edge-list parser. No
-dependency on mallory — byte-for-byte parity with
+dependency on graphculator — byte-for-byte parity with
 `GraphTheoryPanel`'s in-app helpers is a non-goal; contract parity
 (same operations, same reactive shape) is the goal.
 
@@ -195,8 +195,8 @@ scope; step 4 is [#3](https://github.com/johnhenry/math-grapher/issues/3);
 until all of this is real.
 
 > **Post-v1 amendment (2026-08-20):** #4 (mounting grapher inside
-> mallory's `/api/mcp`) was **closed as not planned** — the mount
-> would tie stateful sessions to mallory's frequent-redeploy,
+> graphculator's `/api/mcp`) was **closed as not planned** — the mount
+> would tie stateful sessions to graphculator's frequent-redeploy,
 > maybe-scaled container lifecycle, invert §4's opt-in security posture on
 > a publicly-reachable endpoint, and put the session server's memory blast
 > radius inside the live SSR site. Full reasoning in
