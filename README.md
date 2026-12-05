@@ -64,11 +64,11 @@ transports are built and tested.
 
 ## Why this exists
 
-`mallory`'s (the graphing-calculator app, formerly `mallory-graph`)
+`graphculator`'s (the graphing-calculator app, formerly `mallory-graph`)
 in-page WebMCP tools (`useCellGraphTools`:
 `${prefix}_list_cells`/`get_cell`/`set_cell`) already let an agent drive a
 *live, reactive* `CellGraph` — but only from inside a rendered browser tab.
-The server-side MCP endpoint mallory ships today (`@johnhenry/math-plus-mcp`,
+The server-side MCP endpoint graphculator ships today (`@johnhenry/math-plus-mcp`,
 math-plus's `packages/mcp`) only covers **stateless** math tools
 (Symbolic eval, guarded tensor/linalg) plus **read-only, serialized**
 gallery access (`gallery_list`/`gallery_get` read `NotebookState.blocks[]`
@@ -78,20 +78,20 @@ Real session parity — "an agent could run an entire modeling session
 headlessly" — means running the reactive compute graph itself server-side,
 with no DOM/React tree at all. That's a materially different, bigger
 project than either of the above, so it lives here instead of inside
-mallory.
+graphculator.
 
-Split out of [mallory#163](https://github.com/johnhenry/mallory/issues/163)
+Split out of [graphculator#163](https://github.com/johnhenry/graphculator/issues/163)
 after that issue's own audit trail: a feasibility spike
 (`cell-graph-headless-spike.test.ts`) already confirmed `CellGraph` itself
 has zero `window`/`document` references — `set`/`define`/`get`/
 `subscribe`/`subscribeAll` are plain data-structure + closure code. What
 doesn't exist yet is the actual session API around it.
 
-## Relationship to mallory
+## Relationship to graphculator
 
 **Optional, not coupled.** math-grapher does not depend on
-mallory (the app), and mallory does not need to depend on
-math-grapher to function. mallory *may* choose to mount a
+graphculator (the app), and graphculator does not need to depend on
+math-grapher to function. graphculator *may* choose to mount a
 math-grapher-backed MCP route the same way it mounts `@johnhenry/math-plus-mcp`
 today (`src/routes/api.mcp.ts`) — a separate integration issue, not a
 prerequisite for this repo to exist or ship v1.
@@ -104,11 +104,11 @@ Concretely, this repo owns:
 It deliberately does NOT own:
 - Canvas/WebGL rendering — session parity is about the same get/set/list
   *contract* WebMCP already gives an in-page agent, not pixels.
-- mallory's specific panel components, gallery storage, or UI.
+- graphculator's specific panel components, gallery storage, or UI.
 
 ## What's known so far (carried over from #163's audit)
 
-- `CellGraph`'s core (`cell-graph.ts` in mallory, ~500 lines) has no
+- `CellGraph`'s core (`cell-graph.ts` in graphculator, ~500 lines) has no
   structural blocker to running headless — proven empirically, not just
   asserted.
 - Most panels' `useXGraph()` seed step reads `window.location.hash` /
@@ -117,8 +117,8 @@ It deliberately does NOT own:
   SSR-safety code), so they degrade gracefully rather than crash — but a
   real agent-drivable session needs a way to seed state from something
   other than a browser's URL bar (an MCP tool argument, presumably).
-- Write-path auth precedent: mallory's `gallery_save` tool
+- Write-path auth precedent: graphculator's `gallery_save` tool
   (#163 item 1, shipped) is gated OFF by default behind an explicit
-  env var (`MALLORY_GRAPH_ENABLE_MCP_WRITE=1`), mirroring `llmtm`'s
+  env var (`GRAPHCULATOR_ENABLE_MCP_WRITE=1`), mirroring `llmtm`'s
   `LLMTM_HUB_ENABLE_*` convention. A session-runtime write surface should
   follow the same default-off, explicit-opt-in posture.
