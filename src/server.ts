@@ -11,7 +11,7 @@
  * single MCP connection.
  *
  * A running server IS the write opt-in (§4): no per-tool env gates here.
- * If this ever gets mounted inside an always-on host (mallory's (the app,
+ * If this ever gets mounted inside an always-on host (graphculator's (the app,
  * formerly mallory-graph) /api/mcp, grapher issue #4), the MOUNT must add
  * its own gate.
  */
