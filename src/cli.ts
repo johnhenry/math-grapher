@@ -19,18 +19,20 @@ import { createHttpServer } from "./http.ts";
 import { limitsFromEnv } from "./limits.ts";
 import { buildServer } from "./server.ts";
 import { SessionTable } from "./session.ts";
+import { loadSkills } from "./skills.ts";
 
 const args = process.argv.slice(2);
 const table = new SessionTable(limitsFromEnv());
+const skills = await loadSkills();
 
 const httpFlagIndex = args.indexOf("--http");
 if (httpFlagIndex === -1) {
   // serveStdio builds one server per connection and handles both protocol eras.
-  serveStdio(() => buildServer(table));
+  serveStdio(() => buildServer(table, { skills }));
 } else {
   const portArg = args[httpFlagIndex + 1];
   const port = portArg && /^\d+$/.test(portArg) ? Number(portArg) : 3920;
-  createHttpServer(table).listen(port, () => {
+  createHttpServer(table, skills).listen(port, () => {
     console.error(`math-grapher: Streamable HTTP on http://localhost:${port}/mcp (sessions are in-memory, per-process)`);
   });
 }

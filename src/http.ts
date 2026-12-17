@@ -12,11 +12,12 @@
 import { createServer, type Server } from "node:http";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { buildServer } from "./server.ts";
 import type { SessionTable } from "./session.ts";
 
-export function createHttpServer(table: SessionTable): Server {
-  const handle = toNodeHandler(createMcpHandler(() => buildServer(table)));
+export function createHttpServer(table: SessionTable, skills?: SkillCatalog): Server {
+  const handle = toNodeHandler(createMcpHandler(() => buildServer(table, { skills })));
   return createServer(async (req, res) => {
     if (req.url !== "/mcp") {
       res.writeHead(404, { "content-type": "application/json" });

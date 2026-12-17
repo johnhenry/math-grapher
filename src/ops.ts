@@ -114,11 +114,11 @@ function asGraph(args: ResolvedArgs, name: string): Graph<string> {
 
 /**
  * Grapher's own small edge-list parser -- the same line format
- * mallory's GraphTheoryPanel uses (`from to [weight]`, one edge per
+ * graphculator's GraphTheoryPanel uses (`from to [weight]`, one edge per
  * line; a single token declares an isolated vertex; weight defaults to
  * 1), reimplemented against @johnhenry/math's `Graph` directly per
  * docs/design.md §10 (contract parity with the panel, not byte parity --
- * no mallory dependency).
+ * no graphculator dependency).
  */
 export function parseEdgeListText(text: string, directed: boolean): Graph<string> {
   const graph = new Graph<string>(directed);

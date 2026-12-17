@@ -10,9 +10,12 @@ import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { createHttpServer } from "../src/http.ts";
 import { buildServer } from "../src/server.ts";
 import { SessionTable } from "../src/session.ts";
+import { loadSkills } from "../src/skills.ts";
 import { runScenario } from "./scenario.ts";
 
 const SKILLS_DIR = fileURLToPath(new URL("../skills", import.meta.url));
+const skillsCatalog = await loadSkills();
+assert.ok(skillsCatalog, "skills must load in tests");
 const baseline = JSON.parse(readFileSync(new URL("./fixtures/baseline-v1.json", import.meta.url), "utf8")) as {
   tools: Array<{ name: string; description: string; inputSchema: unknown }>;
   calls: unknown[];
@@ -20,7 +23,7 @@ const baseline = JSON.parse(readFileSync(new URL("./fixtures/baseline-v1.json", 
 
 async function connect(table = new SessionTable()): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
-  await buildServer(table).connect(a);
+  await buildServer(table, { skills: skillsCatalog }).connect(a);
   const client = new Client({ name: "test", version: "0.0.0" });
   await client.connect(b);
   return client;
@@ -126,7 +129,7 @@ test("skill content: every tool name it mentions is a real tool, and every real 
 
 async function withHttp(fn: (url: string, table: SessionTable) => Promise<void>): Promise<void> {
   const table = new SessionTable();
-  const server = createHttpServer(table);
+  const server = createHttpServer(table, skillsCatalog);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   try {
     await fn(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`, table);

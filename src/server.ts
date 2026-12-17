@@ -11,15 +11,15 @@
  * single MCP connection.
  *
  * A running server IS the write opt-in (§4): no per-tool env gates here.
- * If this ever gets mounted inside an always-on host (mallory's (the app,
+ * If this ever gets mounted inside an always-on host (graphculator's (the app,
  * formerly mallory-graph) /api/mcp, grapher issue #4), the MOUNT must add
  * its own gate.
  */
 import { McpServer } from "@modelcontextprotocol/server";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 import { OP_CATALOG } from "./ops.ts";
 import { PRESETS, type SessionKind } from "./presets.ts";
-import { skillsCatalog } from "./skills.ts";
 import { SessionError, SessionTable } from "./session.ts";
 
 interface ToolResult {
@@ -29,7 +29,23 @@ interface ToolResult {
 }
 
 function ok(payload: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] };
+  return { content: [{ type: "text", text: JSON.stringify(payload, nonFiniteReplacer, 2) }] };
+}
+
+/**
+ * Plain `JSON.stringify` silently turns `Infinity`/`-Infinity`/`NaN` into
+ * `null` -- indistinguishable from a genuinely null result (e.g. `math_eval`
+ * on `"1/0"`, or a graph-analysis distance to an unreachable vertex). Encode
+ * them as clearly-marked strings instead, so a caller can tell "the op
+ * computed positive infinity" apart from "the value is null". Applies to
+ * every tool's payload (not just math_eval's) since any op's result can flow
+ * through `ok()`.
+ */
+function nonFiniteReplacer(_key: string, value: unknown): unknown {
+  if (typeof value === "number" && !Number.isFinite(value)) {
+    return Number.isNaN(value) ? "NaN" : value > 0 ? "Infinity" : "-Infinity";
+  }
+  return value;
 }
 
 function err(e: unknown): ToolResult {
@@ -44,10 +60,15 @@ const CATALOG_DOC = Object.entries(OP_CATALOG)
   .map(([name, entry]) => `- ${name}${entry.requiresCapability ? ` (requires capability "${entry.requiresCapability}")` : ""}: ${entry.description}`)
   .join("\n");
 
-export function buildServer(table: SessionTable = new SessionTable()): McpServer {
+export interface BuildServerOptions {
+  /** Skills extension (SEP-2640) catalog to serve; load it with `loadSkills()` from `./skills.ts` (Node-only, so it is injected rather than imported here). Omitted = no skills. */
+  skills?: SkillCatalog;
+}
+
+export function buildServer(table: SessionTable = new SessionTable(), options: BuildServerOptions = {}): McpServer {
   const server = new McpServer({ name: "math-grapher", version: "0.0.0" });
   // Skills extension (SEP-2640): one shared catalog, attached to every server instance (HTTP builds one per request).
-  skillsCatalog?.attach(server);
+  options.skills?.attach(server);
 
   server.registerTool(
     "session_open",
