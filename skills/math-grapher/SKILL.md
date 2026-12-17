@@ -95,8 +95,10 @@ See [references/ops.md](references/ops.md) for every op and value shape.
 - **Graph values are opaque between cells.** Pass a graph by `$cell`
   reference to `graph_*` ops. Reading a graph cell returns a typed
   projection `{ "$type": "graph", directed, vertices, edges }`.
-- **Unreachable / non-finite numbers come back as `null`** (Dijkstra distance
-  to an unreachable vertex, `1/0`, or a name used in `expr` but absent from `vars`).
+- **Non-finite numbers come back as the strings `"Infinity"`, `"-Infinity"` or
+  `"NaN"`** (never `null`; a real `null` stays `null`). You will see them as
+  Dijkstra distance to an unreachable vertex, `1/0`, and a name used in `expr`
+  but absent from `vars` (that gives `"NaN"`, not an error).
 - **A start vertex that is not in the graph is not an error** for BFS/DFS: you get `["Q"]`.
 - **Cycles in cell references are rejected** on read with a "Circular dependency" error.
 - **Time and size limits.** One read's recompute has a 250 ms budget, a cell
@@ -112,7 +114,8 @@ See [references/ops.md](references/ops.md) for every op and value shape.
 ## Error handling
 
 Tool errors come back as a normal result with `isError: true` and text
-`Error: <message>`; the message names the fix. Typical cases:
+`Error: <message>` (argument-shape problems read `Input validation error: ...`);
+the message names the fix. Typical cases:
 
 | Message starts with | What to do |
 | --- | --- |
@@ -122,6 +125,7 @@ Tool errors come back as a normal result with `isError: true` and text
 | `op arg "graph" must be a graph cell` | Pass `{"$cell": "<a graph_parse_edge_list cell>"}`, not text. |
 | `bad edge line` / `bad weight` / `edge list is empty` | Fix the edge-list text (`from to [weight]`). |
 | `session limit reached` / `cell limit reached` | `session_close` unused sessions or reuse cell names. |
+| `Input validation error` | A tool argument has the wrong type or is missing (for example `args` must be an object, `kind` must be `generic` or `graph-theory`). The message names the field. |
 | `Circular dependency` | A cell depends on itself through its references; redefine it. |
 | `exceeded the ... eval budget` | Simplify the computation; it is too slow for one call. |
 

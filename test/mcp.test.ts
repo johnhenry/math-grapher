@@ -33,6 +33,16 @@ function filesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? filesUnder(join(dir, n)) : [join(dir, n)]));
 }
 
+function cosmeticFree(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(cosmeticFree);
+  if (typeof schema !== "object" || schema === null) return schema;
+  return Object.fromEntries(
+    Object.entries(schema as Record<string, unknown>)
+      .filter(([k, v]) => !(k === "$schema" || (k === "additionalProperties" && v === false) || (k === "propertyNames" && JSON.stringify(v) === '{"type":"string"}')))
+      .map(([k, v]) => [k, cosmeticFree(v)]),
+  );
+}
+
 // ---- tools: identical to the unmodified v1 server -----------------------
 
 test("tools/list matches the baseline captured from the SDK 1.x server (names, descriptions, schemas)", async () => {
@@ -42,11 +52,8 @@ test("tools/list matches the baseline captured from the SDK 1.x server (names, d
   for (const t of tools) {
     const want = baseline.tools.find((b) => b.name === t.name)!;
     assert.equal(t.description, want.description, `${t.name} description`);
-    // zod 4's JSON Schema output may add/omit cosmetic keys ($schema, additionalProperties); compare what an agent relies on.
-    const got = t.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
-    const exp = want.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
-    assert.deepEqual(Object.keys(got.properties ?? {}).sort(), Object.keys(exp.properties ?? {}).sort(), `${t.name} properties`);
-    assert.deepEqual([...(got.required ?? [])].sort(), [...(exp.required ?? [])].sort(), `${t.name} required`);
+    // zod 4 emits a different JSON Schema dialect: drop only the cosmetic keys ($schema, additionalProperties:false, propertyNames:string); everything else (types, enums, consts, required, nested shapes) must be identical.
+    assert.deepEqual(cosmeticFree(t.inputSchema), cosmeticFree(want.inputSchema), `${t.name} inputSchema`);
   }
   await client.close();
 });
@@ -180,4 +187,43 @@ test("HTTP: a current-protocol client lists and verifies skills and calls tools;
     const miss = await fetch(url.replace("/mcp", "/nope"));
     assert.equal(miss.status, 404);
   });
+});
+
+// ---- skill claims are executed, not just mentioned --------------------------
+
+test("skill examples behave as written (area/BFS/Dijkstra values, non-finite numbers as strings)", async () => {
+  const client = await connect();
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const r = (await client.callTool({ name, arguments: args })) as { content: Array<{ text: string }>; isError?: boolean };
+    assert.notEqual(r.isError, true, r.content[0]!.text);
+    return JSON.parse(r.content[0]!.text);
+  };
+  const { sessionId: id } = await call("session_open", { kind: "generic" });
+  await call("session_set_cell", { sessionId: id, cell: "r", value: 3 });
+  await call("session_define", { sessionId: id, cell: "area", op: "math_eval", args: { expr: "pi * r^2", vars: { r: { $cell: "r" } } } });
+  assert.deepEqual(await call("session_get_cell", { sessionId: id, cell: "area" }), { value: 28.274333882308138 });
+  await call("session_set_cell", { sessionId: id, cell: "r", value: 10 });
+  assert.deepEqual(await call("session_get_cell", { sessionId: id, cell: "area" }), { value: 314.1592653589793 });
+
+  const { sessionId: g } = await call("session_open", { kind: "graph-theory", seed: { edgeListText: "A B 4\nA C 2\nC B 1\nB D 5", startVertex: "A" } });
+  assert.deepEqual(await call("session_get_cell", { sessionId: g, cell: "bfsOrder" }), { value: ["A", "B", "C", "D"] });
+  await call("session_define", { sessionId: g, cell: "dist", op: "graph_dijkstra", args: { graph: { $cell: "parsed" }, start: { $cell: "startVertex" } } });
+  assert.deepEqual((await call("session_get_cell", { sessionId: g, cell: "dist" })).value.map((e: { distance: number }) => e.distance), [0, 3, 2, 8]);
+  await call("session_set_cell", { sessionId: g, cell: "startVertex", value: "D" });
+  assert.deepEqual(await call("session_get_cell", { sessionId: g, cell: "bfsOrder" }), { value: ["D", "B", "A", "C"] });
+  // The skill says unreachable distances are the string "Infinity", not null.
+  await call("session_set_cell", { sessionId: g, cell: "startVertex", value: "Q" });
+  const dist = (await call("session_get_cell", { sessionId: g, cell: "dist" })).value as Array<{ vertex: string; distance: unknown }>;
+  assert.equal(dist.find((e) => e.vertex === "A")!.distance, "Infinity");
+  await client.close();
+});
+
+test("buildServer without a skills catalog serves tools only (no skills extension advertised)", async () => {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await buildServer(new SessionTable()).connect(a);
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(b);
+  assert.equal(new SkillsClient(client).supported, false);
+  assert.equal((await client.listTools()).tools.length, baseline.tools.length);
+  await client.close();
 });

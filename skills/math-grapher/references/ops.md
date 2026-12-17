@@ -39,15 +39,15 @@ More than three tokens or a non-numeric weight is an error; empty text is an err
 ```
 { hasCycle, connectedComponents, stronglyConnectedComponents,
   topologicalOrder,                 // null when the graph has a cycle or is undirected
-  adjacencyMatrix: { matrix, order } }   // null where there is no edge
+  adjacencyMatrix: { matrix, order } }   // "Infinity" where there is no edge, 0 on the diagonal
 ```
 
 For the graph `A B 1 / B C 1` parsed directed: `hasCycle: false`,
 `topologicalOrder: ["A","B","C"]`, `connectedComponents: [["A","B","C"]]`,
-`matrix: [[0,1,null],[null,0,1],[null,null,0]]`. Add `C A` and
+`matrix: [[0,1,"Infinity"],["Infinity",0,1],["Infinity","Infinity",0]]`. Add `C A` and
 `hasCycle` becomes `true` and `topologicalOrder` becomes `null`.
 For undirected graphs the strongly-connected-components output is not
 meaningful; use `connectedComponents`.
 
 `graph_dijkstra` returns an entry for every vertex; unreachable ones have
-`distance: null`. Weights are the edge weights (default 1).
+`distance: "Infinity"` (a string; JSON has no infinity). Weights are the edge weights (default 1).
