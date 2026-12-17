@@ -43,6 +43,26 @@ Resource guards default modest and are overridable:
 `MATH_GRAPHER_EVAL_BUDGET_MS` (250), `MATH_GRAPHER_MAX_PAYLOAD_BYTES`
 (262144).
 
+## Skills (agent guidance served over MCP)
+
+The server implements the MCP Skills extension (SEP-2640,
+`io.modelcontextprotocol/skills`): a connected agent can `skills/list`
+and read `skill://math-grapher/SKILL.md` (plus `references/`) to learn when
+and how to use these tools, with worked examples and error recovery. The
+skills live in [`skills/`](skills/) and ship in the npm package. They are
+beta-spec guidance only; clients that do not know the extension simply
+ignore it and the tools work exactly as before.
+
+## SDK
+
+Built on `@modelcontextprotocol/server` 2.x (tool names, schemas and
+behaviour are unchanged from the 1.x release). HTTP serves both
+current-protocol clients and 2025-era clients (JSON or SSE) on `POST /mcp`.
+Programmatic note: `buildServer(table, { skills })` now returns the 2.x `McpServer` (skills are opt-in; the bin loads them), and
+the CLI no longer uses the 1.x `StreamableHTTPServerTransport`; the
+`--http` flag, port handling and `/mcp` path are unchanged. See
+[CHANGELOG.md](CHANGELOG.md).
+
 ## Platform
 
 The `.` entry (`SessionTable`, `buildServer`, `CellGraph`, the op catalog)

@@ -7,8 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { buildServer } from "../src/server.ts";
 import { SessionTable } from "../src/session.ts";
 
@@ -18,7 +17,8 @@ async function connectedClient(): Promise<{ client: Client; table: SessionTable 
   const server = buildServer(table);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test-client", version: "0.0.0" });
-  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
   return { client, table };
 }
 

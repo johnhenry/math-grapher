@@ -15,7 +15,8 @@
  * formerly mallory-graph) /api/mcp, grapher issue #4), the MOUNT must add
  * its own gate.
  */
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/server";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 import { OP_CATALOG } from "./ops.ts";
 import { PRESETS, type SessionKind } from "./presets.ts";
@@ -59,8 +60,15 @@ const CATALOG_DOC = Object.entries(OP_CATALOG)
   .map(([name, entry]) => `- ${name}${entry.requiresCapability ? ` (requires capability "${entry.requiresCapability}")` : ""}: ${entry.description}`)
   .join("\n");
 
-export function buildServer(table: SessionTable = new SessionTable()): McpServer {
+export interface BuildServerOptions {
+  /** Skills extension (SEP-2640) catalog to serve; load it with `loadSkills()` from `./skills.ts` (Node-only, so it is injected rather than imported here). Omitted = no skills. */
+  skills?: SkillCatalog;
+}
+
+export function buildServer(table: SessionTable = new SessionTable(), options: BuildServerOptions = {}): McpServer {
   const server = new McpServer({ name: "math-grapher", version: "0.0.0" });
+  // Skills extension (SEP-2640): one shared catalog, attached to every server instance (HTTP builds one per request).
+  options.skills?.attach(server);
 
   server.registerTool(
     "session_open",
@@ -115,7 +123,7 @@ export function buildServer(table: SessionTable = new SessionTable()): McpServer
     "session_set_cell",
     {
       description: "Set an input cell's value (any JSON). Setting a previously-computed cell demotes it to a plain input. Dependent computed cells recompute lazily on their next get.",
-      inputSchema: { sessionId: z.string(), cell: z.string(), value: z.unknown() },
+      inputSchema: { sessionId: z.string(), cell: z.string(), value: z.unknown().optional() },
     },
     async ({ sessionId, cell, value }) => {
       try {

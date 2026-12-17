@@ -9,4 +9,4 @@ export { DEFAULT_LIMITS, limitsFromEnv, type SessionLimits } from "./limits.ts";
 export { OP_CATALOG, parseEdgeListText, projectValue, isCellRef, type CellRef, type DefineSpec } from "./ops.ts";
 export { PRESETS, type Preset, type SessionKind } from "./presets.ts";
 export { SessionError, SessionTable, type SessionInfo } from "./session.ts";
-export { buildServer } from "./server.ts";
+export { buildServer, type BuildServerOptions } from "./server.ts";
