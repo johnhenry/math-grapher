@@ -14,8 +14,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Add the Skills extension (SEP-2640): `skills/math-grapher/` ships in the
   package and is served via `skills/list`, `skills/get` and `resources/read`.
 - HTTP entry extracted to `createHttpServer(table)` (`src/http.ts`); it serves
-  current-protocol and 2025-era clients on `POST /mcp` (stateless; the SDK
-  answers 2025-era session operations such as GET/DELETE itself).
+  current-protocol and 2025-era clients on `POST /mcp` (stateless, SSE-framed
+  responses as before). `GET /mcp` and `DELETE /mcp` now answer 405 (the
+  1.x server opened an idle SSE stream / returned 200); a malformed JSON body
+  now gets a JSON-RPC parse error (400) instead of a 500. Unknown tool names
+  are now a JSON-RPC error (-32602) rather than an `isError` result, and
+  argument-validation messages are worded by zod 4.
+- Skills are loaded by the bin (`loadSkills()` in `src/skills.ts`, Node-only)
+  and injected with `buildServer(table, { skills })` / `createHttpServer(table,
+  skills)`, so the `.` entry stays free of `node:*` imports (browser bundles).
 - Breaking (0.x) for programmatic users: `buildServer()` returns the 2.x
   `McpServer` type (import types from `@modelcontextprotocol/server`), and
   `zod` is now v4 for anything that shares schemas with this package.
