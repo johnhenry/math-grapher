@@ -35,6 +35,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pre-1.0 and unstable; the settled contract is the MCP tool surface.
 - This changelog.
 
+### Fixed
+
+- Widen the `@johnhenry/math` dependency from `>=0.0.0 <0.1.0` to
+  `>=0.0.0 <0.5.0`, so a consumer on `math` 0.1 to 0.4 gets one copy instead
+  of a second, nested 0.0.x.
+
 ## [0.0.1] - 2026-09-27
 
 ### Fixed
