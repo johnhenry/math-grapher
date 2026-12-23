@@ -23,7 +23,7 @@
     "test": "npm run typecheck && node --test test/*.test.ts"
   },
   "dependencies": {
-    "@johnhenry/math": ">=0.0.0 <0.1.0",
+    "@johnhenry/math": ">=0.0.0 <0.5.0",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "zod": "^4.6.7"
