@@ -35,6 +35,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pre-1.0 and unstable; the settled contract is the MCP tool surface.
 - This changelog.
 
+### Fixed
+
+- The `maxCells` guard now also runs when the guarded operation fails, so
+  a `session_get_cell`/`session_explain_cell`/`session_define` whose compute
+  throws no longer leaves unresolved-`$cell` placeholder cells behind (#14).
+- A rejected `session_define` over an existing cell leaves that cell on its
+  previous definition (or free value) instead of bound to the rejected spec.
+
 ## [0.0.1] - 2026-09-27
 
 ### Fixed
