@@ -458,3 +458,80 @@ test("guard: the cell limit also covers phantom cells auto-created by unresolved
   await table.setCell(sessionId, "w", 3);
   assert.deepEqual(await table.getCell(sessionId, "w"), { value: 3 });
 });
+
+test("guard: the cell limit is also enforced when the operation itself fails -- a get whose compute throws after resolving many unresolved $cell refs leaves no phantom cells behind", async () => {
+  const catalog: OpCatalog = {
+    ...TEST_CATALOG,
+    always_throws: {
+      description: "test-only: fails after its args were resolved",
+      fn: () => {
+        throw new Error("op failed");
+      },
+    },
+  };
+  const table = new SessionTable({ ...DEFAULT_LIMITS, maxCells: 5 }, catalog);
+  const { sessionId } = table.open("generic");
+  const args: Record<string, unknown> = {};
+  for (let i = 0; i < 20; i++) args[`ghost${i}`] = { $cell: `ghost${i}` };
+  await table.define(sessionId, { cell: "x", op: "always_throws", args }); // lazy: nothing computes yet
+  const cellCount = () => table.list().find((s) => s.sessionId === sessionId)!.cellCount;
+  assert.equal(cellCount(), 1);
+
+  // The compute resolves all 20 refs (creating 20 phantom records) and then
+  // throws, so the post-check has to run on the failure path too.
+  await assert.rejects(table.getCell(sessionId, "x"), /cell limit reached/);
+  assert.equal(cellCount(), 1);
+  await assert.rejects(table.explainCell(sessionId, "x"), /cell limit reached/);
+  assert.equal(cellCount(), 1);
+
+  // The session isn't locked out of further legitimate mutation.
+  await table.setCell(sessionId, "w", 3);
+  assert.deepEqual(await table.getCell(sessionId, "w"), { value: 3 });
+});
+
+test("guard: a failing operation that stays within the cell limit still surfaces its own error", async () => {
+  const catalog: OpCatalog = {
+    always_throws: {
+      description: "test-only: fails after its args were resolved",
+      fn: () => {
+        throw new Error("op failed");
+      },
+    },
+  };
+  const table = new SessionTable({ ...DEFAULT_LIMITS, maxCells: 5 }, catalog);
+  const { sessionId } = table.open("generic");
+  await table.define(sessionId, { cell: "x", op: "always_throws", args: { a: { $cell: "ghost" } } });
+  await assert.rejects(table.getCell(sessionId, "x"), /op failed/);
+});
+
+test("define: a rejected redefine leaves the cell on its previous definition -- a computed cell keeps computing from its old spec", async () => {
+  const table = new SessionTable({ ...DEFAULT_LIMITS, maxCells: 5 }, TEST_CATALOG);
+  const { sessionId } = table.open("generic");
+  await table.setCell(sessionId, "v", 1);
+  await table.define(sessionId, { cell: "x", op: "plain_add_one", args: { value: { $cell: "v" } } });
+  assert.deepEqual(await table.getCell(sessionId, "x"), { value: 2 });
+
+  const args: Record<string, unknown> = { value: 100 };
+  for (let i = 0; i < 20; i++) args[`ghost${i}`] = { $cell: `ghost${i}` };
+  await assert.rejects(table.define(sessionId, { cell: "x", op: "plain_add_one", args }), /cell limit reached/);
+
+  // Still the old spec: readable, reactive to its old dependency, and explained as such.
+  assert.deepEqual(await table.getCell(sessionId, "x"), { value: 2 });
+  await table.setCell(sessionId, "v", 5);
+  assert.deepEqual(await table.getCell(sessionId, "x"), { value: 6 });
+  assert.deepEqual((await table.explainCell(sessionId, "x")).args, { value: { $cell: "v" } });
+});
+
+test("define: a rejected define over a free cell leaves it a free cell with its value", async () => {
+  const table = new SessionTable({ ...DEFAULT_LIMITS, maxCells: 5 }, TEST_CATALOG);
+  const { sessionId } = table.open("generic");
+  await table.setCell(sessionId, "x", 7);
+
+  const args: Record<string, unknown> = { value: 100 };
+  for (let i = 0; i < 20; i++) args[`ghost${i}`] = { $cell: `ghost${i}` };
+  await assert.rejects(table.define(sessionId, { cell: "x", op: "plain_add_one", args }), /cell limit reached/);
+
+  assert.deepEqual(await table.getCell(sessionId, "x"), { value: 7 });
+  assert.deepEqual(await table.listCells(sessionId), [{ cell: "x", role: "free" }]);
+  assert.deepEqual(await table.snapshot(sessionId), { v: 1, kind: "generic", free: { x: 7 }, defines: [] });
+});

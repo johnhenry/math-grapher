@@ -37,6 +37,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The `maxCells` guard now also runs when the guarded operation fails, so
+  a `session_get_cell`/`session_explain_cell`/`session_define` whose compute
+  throws no longer leaves unresolved-`$cell` placeholder cells behind (#14).
+- A rejected `session_define` over an existing cell leaves that cell on its
+  previous definition (or free value) instead of bound to the rejected spec.
 - Widen the `@johnhenry/math` dependency from `>=0.0.0 <0.1.0` to
   `>=0.0.0 <0.5.0`, so a consumer on `math` 0.1 to 0.4 gets one copy instead
   of a second, nested 0.0.x.

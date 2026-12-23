@@ -246,25 +246,31 @@ export class SessionTable {
    * empty ("phantom") record for any name that was never itself set/defined
    * -- so a single define with many refs to nonexistent cells can inflate the
    * graph well past the pre-check's one-cell view. Any cell that's new since
-   * `before` gets rolled back via `graph.delete()` when the post-check trips,
-   * so a rejected operation never leaves phantom cells behind to lock the
-   * session out of further legitimate mutation (the rejected define/get
+   * `before` gets rolled back via `graph.delete()` when the post-check trips
+   * (whether `fn` returned or threw), so a rejected operation never leaves
+   * phantom cells behind to lock the session out of further legitimate mutation (the rejected define/get
    * itself is also never recorded -- callers throw before touching
    * `session.defines`).
    */
   private withCellBudget<T>(session: Session, fn: () => T): T {
     const before = new Set(session.graph.list().map((c) => c.id));
-    const result = fn();
-    const after = session.graph.list();
-    if (after.length > this.limits.maxCells) {
-      for (const c of after) {
-        if (!before.has(c.id)) session.graph.delete(c.id);
+    // The check runs in `finally` so it also covers an `fn` that throws: a
+    // compute can resolve its `{$cell}` refs (creating the phantom records)
+    // and then fail in the op itself. Over the limit, the limit error
+    // replaces the operation's own error; within it, that error propagates.
+    try {
+      return fn();
+    } finally {
+      const after = session.graph.list();
+      if (after.length > this.limits.maxCells) {
+        for (const c of after) {
+          if (!before.has(c.id)) session.graph.delete(c.id);
+        }
+        throw new SessionError(
+          `cell limit reached (${this.limits.maxCells}) -- this operation touched too many new cells in one call (e.g. $cell references to names that don't exist yet); raise MATH_GRAPHER_MAX_CELLS if this is intentional`,
+        );
       }
-      throw new SessionError(
-        `cell limit reached (${this.limits.maxCells}) -- this operation touched too many new cells in one call (e.g. $cell references to names that don't exist yet); raise MATH_GRAPHER_MAX_CELLS if this is intentional`,
-      );
     }
-    return result;
   }
 
   private applySet(session: Session, cell: string, value: unknown): void {
@@ -305,26 +311,48 @@ export class SessionTable {
     if (typeof spec.cell !== "string" || spec.cell.length === 0) throw new SessionError("define spec needs a non-empty cell name");
     this.assertCellBudget(session, spec.cell);
     const graph = session.graph;
-    const table = this;
+    // What the cell was before this call, to put back if the define fails.
+    const previousSpec = session.defines.get(spec.cell);
+    const wasFree = !previousSpec && graph.hasValue(spec.cell);
+    const previousValue = wasFree ? graph.get(spec.cell) : undefined;
     // `graph.define` can run the compute synchronously right here (a
     // redefine of a cell that already has a value -- see CellGraph.defineImpl),
     // which is why every caller of `applyDefine` arms `withDeadline` first.
     // `withCellBudget` catches the OTHER half of that same synchronous
     // compute: any `{$cell}` refs it resolves to names the session never
     // set/defined.
-    this.withCellBudget(session, () =>
-      graph.define(spec.cell, () => {
-        if (table.deadline !== null && Date.now() > table.deadline) {
-          throw new SessionError(`recompute exceeded the ${table.limits.evalBudgetMs}ms eval budget (MATH_GRAPHER_EVAL_BUDGET_MS)`);
-        }
-        const resolved: Record<string, unknown> = {};
-        for (const [name, arg] of Object.entries(spec.args)) {
-          resolved[name] = resolveArg(graph, arg);
-        }
-        return catalogEntry.fn(resolved);
-      }),
-    );
+    try {
+      this.withCellBudget(session, () => graph.define(spec.cell, this.computeFor(session, spec, catalogEntry)));
+    } catch (e) {
+      // `graph.define` installs the new compute before running it, so a
+      // define that fails here would otherwise leave the cell bound to the
+      // rejected spec while `session.defines` still names the old one. Only
+      // a cell that already had a value computes synchronously, so there is
+      // always a previous spec or a previous free value to restore.
+      try {
+        if (previousSpec) graph.define(spec.cell, this.computeFor(session, previousSpec, this.catalog[previousSpec.op]!));
+        else if (wasFree) graph.set(spec.cell, previousValue);
+      } catch {
+        // The previous definition fails on its own; report the new define's error.
+      }
+      throw e;
+    }
     session.defines.set(spec.cell, spec);
+  }
+
+  /** The compute closure for one define-spec: checks the eval budget, resolves `{$cell}` refs live, runs the op. */
+  private computeFor(session: Session, spec: DefineSpec, catalogEntry: OpCatalog[string]): () => unknown {
+    const graph = session.graph;
+    return () => {
+      if (this.deadline !== null && Date.now() > this.deadline) {
+        throw new SessionError(`recompute exceeded the ${this.limits.evalBudgetMs}ms eval budget (MATH_GRAPHER_EVAL_BUDGET_MS)`);
+      }
+      const resolved: Record<string, unknown> = {};
+      for (const [name, arg] of Object.entries(spec.args)) {
+        resolved[name] = resolveArg(graph, arg);
+      }
+      return catalogEntry.fn(resolved);
+    };
   }
 
   /** Deadline for the recompute cascade of the currently-running call, or null outside one. Single-slot is safe: per-session queues serialize compute, and CellGraph recomputes synchronously inside get(). */
