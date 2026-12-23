@@ -42,6 +42,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   throws no longer leaves unresolved-`$cell` placeholder cells behind (#14).
 - A rejected `session_define` over an existing cell leaves that cell on its
   previous definition (or free value) instead of bound to the rejected spec.
+- Widen the `@johnhenry/math` dependency from `>=0.0.0 <0.1.0` to
+  `>=0.0.0 <0.5.0`, so a consumer on `math` 0.1 to 0.4 gets one copy instead
+  of a second, nested 0.0.x.
+- The MCP server now reports the package version in `serverInfo` instead of
+  a hard-coded `0.0.0`.
 
 ## [0.0.1] - 2026-09-27
 

@@ -6,6 +6,7 @@
  * null result.
  */
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { buildServer } from "../src/server.ts";
@@ -77,4 +78,10 @@ test("session_get_cell: an ACTUAL null value still serializes as null (the fix d
   await client.callTool({ name: "session_set_cell", arguments: { sessionId, cell: "n", value: null } });
   const got = await client.callTool({ name: "session_get_cell", arguments: { sessionId, cell: "n" } });
   assert.deepEqual(JSON.parse(textOf(got)), { value: null });
+});
+
+test("initialize reports the package.json version as the server version", async () => {
+  const { client } = await connectedClient();
+  const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+  assert.equal(client.getServerVersion()?.version, pkg.version);
 });

@@ -65,8 +65,11 @@ export interface BuildServerOptions {
   skills?: SkillCatalog;
 }
 
+/** Kept equal to package.json's `version` by test/server.test.ts: a JSON import would sit outside `rootDir`, and reading the file would need `node:*` in the browser-safe `.` entry. */
+const SERVER_VERSION = "0.0.1";
+
 export function buildServer(table: SessionTable = new SessionTable(), options: BuildServerOptions = {}): McpServer {
-  const server = new McpServer({ name: "math-grapher", version: "0.0.0" });
+  const server = new McpServer({ name: "math-grapher", version: SERVER_VERSION });
   // Skills extension (SEP-2640): one shared catalog, attached to every server instance (HTTP builds one per request).
   options.skills?.attach(server);
 
