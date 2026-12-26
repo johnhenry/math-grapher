@@ -3,7 +3,7 @@
 All notable changes to `@johnhenry/math-grapher` will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-26
 
 ### Changed
 
@@ -43,10 +43,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A rejected `session_define` over an existing cell leaves that cell on its
   previous definition (or free value) instead of bound to the rejected spec.
 - Widen the `@johnhenry/math` dependency from `>=0.0.0 <0.1.0` to
-  `>=0.0.0 <0.5.0`, so a consumer on `math` 0.1 to 0.4 gets one copy instead
+  `>=0.0.0 <0.7.0`, so a consumer on `math` 0.1 to 0.6 gets one copy instead
   of a second, nested 0.0.x.
 - The MCP server now reports the package version in `serverInfo` instead of
   a hard-coded `0.0.0`.
+
+### Upgrading
+
+- `^0.0.1` matches only `0.0.1`; change the range.
+- Users of the command (`npx @johnhenry/math-grapher`) have nothing to change.
+- If you call `buildServer()`, use `@modelcontextprotocol/server` 2.x and zod 4
+  in your code; the 1.x SDK's transports do not accept the new server.
+- HTTP clients: `GET` and `DELETE /mcp` answer 405, and an unknown tool is a
+  JSON-RPC error (-32602), not a result with `isError`.
 
 ## [0.0.1] - 2026-09-27
 

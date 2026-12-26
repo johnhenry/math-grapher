@@ -5,7 +5,7 @@
  * SECOND copy of `@johnhenry/math` alongside whatever newer patch version a
  * consumer actually depends on -- `instanceof` checks and CAS-object
  * identity across the two copies then silently diverge. The fix is the
- * non-caret `">=0.0.0 <0.5.0"`, which covers the published 0.0.x to 0.4.x
+ * non-caret `">=0.0.0 <0.7.0"`, which covers the published 0.0.x to 0.6.x
  * lines; a new `math` minor line needs the upper bound raised.
  *
  * This packs the REAL local tree with `npm pack` and installs it into a
@@ -26,8 +26,8 @@ const execFileAsync = promisify(execFile);
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 
 // 0.0.1: newer than the exact 0.0.0 that issue #79's caret range pinned.
-// 0.4.0: a later minor line, which an upper bound of <0.1.0 excluded.
-for (const mathVersion of ["0.0.1", "0.4.0"]) {
+// 0.6.0: a later minor line, which upper bounds of <0.1.0 and <0.5.0 excluded.
+for (const mathVersion of ["0.0.1", "0.6.0"]) {
   test(
     `install-time dedupe: a fresh consumer depending on @johnhenry/math@${mathVersion} alongside this package resolves ONE copy of @johnhenry/math, not two`,
     { timeout: 120_000 },
