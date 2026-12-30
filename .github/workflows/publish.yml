@@ -7,7 +7,8 @@ name: Publish to npm
 # Bump `version` in package.json and merge to main — or dispatch manually. Publishing is skipped when the version is already on
 # npm, so re-running a release or dispatching twice is safe.
 #
-# Requires the NPM_TOKEN repository secret.
+# Uses the NPM_TOKEN repository secret if there is one, otherwise npm trusted
+# publishing (OIDC).
 
 # Publish model: main is the release branch. A push to main publishes only if
 # package.json's version isn't on npm yet (otherwise a clean no-op), then tags
@@ -28,8 +29,6 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,11 +45,6 @@ jobs:
       - run: npm test
 
       - run: npm run build
-
-      - name: No NPM_TOKEN — skipping publish
-        if: env.NPM_TOKEN == ''
-        run: |
-          echo "::notice title=Publish skipped::NPM_TOKEN is not configured; nothing was published."
 
       - name: Check whether this version is new on npm
         id: release-probe
@@ -71,7 +65,6 @@ jobs:
       # fails the job.
       - name: Publish if this version is new
         id: publish
-        if: env.NPM_TOKEN != ''
         run: |
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
@@ -85,6 +78,14 @@ jobs:
               *)   DIST_TAG=latest ;;
             esac
             echo "Publishing $NAME@$VERSION with dist-tag $DIST_TAG ..."
+            if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+              # No NPM_TOKEN: npm trusted publishing (OIDC). setup-node's .npmrc
+              # would send its placeholder as a token, so use a clean config.
+              unset NODE_AUTH_TOKEN
+              NPM_CONFIG_USERCONFIG=$(mktemp)
+              echo "registry=https://registry.npmjs.org/" > "$NPM_CONFIG_USERCONFIG"
+              export NPM_CONFIG_USERCONFIG
+            fi
             npm publish --provenance --access public --tag "$DIST_TAG"
           fi
         env:
